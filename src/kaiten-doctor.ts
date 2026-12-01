@@ -68,7 +68,7 @@ export function formatChecks(checks: readonly Check[]): string[] {
 }
 
 const TOOL_SKILL = fileURLToPath(new URL('../skills/kaiten/SKILL.md', import.meta.url));
-const OWNER = 'Это делает владелец проекта: pnpm run connect-repo в kaiten-tracker.';
+const OWNER = 'Это делает владелец проекта: pnpm run project в kaiten-tracker.';
 
 function gitChecks(dir: string): Check[] {
   let version: string;

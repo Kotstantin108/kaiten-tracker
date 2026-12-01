@@ -15,6 +15,7 @@
     "import": "tsx --env-file-if-exists=.env src/import.ts",
     "inspect": "tsx --env-file-if-exists=.env src/inspect.ts",
     "yonote": "tsx --env-file-if-exists=.env src/yonote.ts",
+    "project": "tsx --env-file-if-exists=.env src/project.ts",
     "setup": "tsx --env-file-if-exists=.env src/setup.ts",
     "tasks:lint": "tsx --env-file-if-exists=.env src/tasks-lint.ts",
     "convert": "tsx --env-file-if-exists=.env src/convert.ts",

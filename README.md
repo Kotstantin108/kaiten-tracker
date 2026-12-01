@@ -102,127 +102,34 @@ kaiten doctor --offline  # без проверок, которым нужна с
 
 ## Новый проект
 
-1. Репозиторий задач с `kaiten.json` в корне:
+Проект подключает владелец — скриптом, который сам называет следующий шаг:
 
-   ```json
-   {
-     "project": "acme",
-     "title": "Acme",
-     "kaiten": {
-       "space": "Acme (разработка)", "board": "Задачи", "repoField": "Репозиторий Acme",
-       "folder": "Acme", "departments": ["marketing", "hr", "sales", "finance", "support", "admin"],
-       "archiveLane": "Архив"
-     },
-     "tasksRepo": { "url": "https://github.com/acme-org/acme-tasks.git" },
-     "repos": [
-       { "name": "acme-app", "label": "Acme-app", "lane": "Приложение" },
-       { "name": "acme-site", "label": "Acme-site", "lane": "Сайт" }
-     ],
-     "teams": ["Разработка", "Дизайн"],
-     "defaultTeam": "Разработка",
-     "people": { "people": { "alice": { "name": "Алиса" } }, "emails": { "alice@example.com": "alice" } }
-   }
-   ```
+```bash
+pnpm run project --tasks <рабочая копия репозитория задач> [--code <папка репозитория кода>]…   # что сделано и что дальше
+pnpm run project --init <папка> --key acme --title "Acme" --repo acme-app:Acme-app             # первый kaiten.json; спросит, где в Kaiten вести задачи
+pnpm run project --tasks <папка> --add-repo acme-bot:Acme-bot                                  # ещё один репозиторий кода; спросит дорожку доски
+```
 
-   Репозиторий задач и репозитории кода лежат на GitHub или на GitLab, в
-   любом сочетании — см. «GitHub и GitLab». Для своего сервера хостинг
-   называется явно: `"tasksRepo": { "url": "…", "hosting": "gitlab" }`.
+Шаги: `kaiten.json` в репозитории задач → структура в Kaiten (`setup`) →
+репозитории кода (`connect-repo`: `.kaiten`, копия скилла, блок правил в
+`CLAUDE.md` или `AGENTS.md`) → карточки существующим задачам (`kaiten-sync
+--first-load`) → проверка формата задач в CI. Схема целиком —
+`docs/new-project.md`; поля `kaiten.json` — `docs/kaiten-json.md`.
 
-2. Структура в Kaiten — пространство, доска с колонкой на статус, типы
-   карточек, поля «Приоритет», «Команда», «Репозиторий <Проект>», «Суть»:
+Типы и поля компании заводит только администратор компании Kaiten. У
+`connect-repo` `--push none|branch|pr` — что агент делает с веткой перед
+ревью (по умолчанию `branch`: отправить ветку, PR открывает человек). Слова
+правила зависят от того, где лежит репозиторий кода: на GitHub — PR и
+`gh pr create`, на GitLab — merge request и `glab mr create`. Скрипт узнаёт
+это по `origin`; для своего сервера — `--hosting github|gitlab`. Команды
+`kaiten` для подключения нет намеренно: агент не должен подключать
+репозиторий сам.
 
-   ```bash
-   pnpm run setup --tasks <рабочая копия репозитория задач>            # план
-   pnpm run setup --tasks <рабочая копия репозитория задач> --apply    # создать и записать id в kaiten.json
-   ```
-
-   Закоммитьте и отправьте `kaiten.json`. Типы и поля компании заводит только
-   администратор компании Kaiten.
-
-   Необязательное в `kaiten`: `folder` — пространство-«папка», в которое
-   кладётся пространство разработки (уже заведённое по прошлому `setup`
-   переименовывается и переносится, доска и карточки остаются; лежит оно в
-   папке, которую токен не видит, — папку и отделы `setup` не трогает);
-   `departments` — пространства отделов в папке из шаблонов (`marketing`,
-   `hr`, `sales`, `finance`, `support`, `admin`), заведённые план больше не
-   трогает. `repos[].lane` — дорожка продукта на доске, `archiveLane` —
-   дорожка, куда синхронизация убирает карточки, закрытые больше месяца
-   назад; продукт по-прежнему хранит поле «Репозиторий». Дорожка — только
-   раскладка: ручной перенос между дорожками синхронизация не откатывает.
-   `archiveInKaiten: true` — вместо дорожки такие карточки уходят в архив
-   Kaiten (эпик — когда у него не осталось живых задач); команда, которая
-   снова открывает задачу, достаёт карточку из архива. С ним `archiveLane` и
-   `mapping.archiveLaneId` не задаются — конфиг с ними не загрузится.
-   Открытая задача, чью карточку убрали в архив руками, остаётся в отчёте
-   синхронизации: из архива её достаёт человек.
-   `found: {}` — «Находки»: колонка левее «Входящих» и команда `kaiten
-   found` — дефект, замеченный агентом по ходу другой работы, становится
-   задачей только после проверки по основной ветке (`docs/found.md`).
-   `junior: { "maxAgeDays": 90 }` — признак «Можно младшему»: у story, tech,
-   bug в шаблоне `kaiten new` разделы «Продуктовые решения», «Изменения в
-   БД», «Сценарии n8n», на карточке — поля «Можно младшему» и «Младшему не
-   хватает» (`docs/junior-readiness.md`). Поля во все открытые карточки пишет
-   уже фоновая синхронизация, как только `kaiten.json` с их id отправлен:
-   смотреть план — до отправки, `kaiten-sync -- --tasks <адрес> --config
-   <рабочая копия>/kaiten.json`. С признаком `setup` заводит и поле
-   «Оценка» — его ставит `pnpm run assess`. Новые поля задачи (`assessment`,
-   `assessed`) старые версии `kaiten` не читают: сначала обновить `kaiten` на
-   всех машинах, потом `setup` и отправка `kaiten.json`.
-   `visual: { "since": "2026-10-24" }` — «Было / Стало»: у story, tech, bug
-   `kaiten review` и `kaiten done` требуют скриншоты экрана до и после или
-   `--no-visual` с причиной, ответ — в поле карточки «Было / Стало»
-   (`docs/visual-review.md`). Поле заводит `setup`; без его id в маппинге
-   ничего не спрашивается.
-   `repos[].shared: true` — общий репозиторий (например, сценарии n8n):
-   агент оценки видит его у каждой задачи.
-   `review` (в корне файла, не в `kaiten`) — гейты сдачи работы
-   (`docs/review-gates.md`): `checks` — проверки проекта, без успешного
-   прогона которых на текущем коммите (`kaiten verify`) `kaiten review`
-   отказывает; `docs` — пути документации, правка под которыми должна быть в
-   ветке задачи (или `--no-ingest` с причиной); `testPlan: true` — раздел «Как
-   проверить» обязателен у story. Свои проверки репозитория —
-   `repos[].review`.
-   `domains` (там же) — домены задач, имя → правило ревью: `kaiten new
-   --domain`, строка в `kaiten show` и `kaiten list`, запись о сдаче, поле
-   «Домен» в карточке (его заводит `setup`).
-
-   ```json
-   "review": {
-     "checks": [{ "name": "typecheck", "run": "npm run typecheck" }, { "name": "test", "run": "npm test" }],
-     "docs": ["docs/**", "**/README.md"],
-     "testPlan": true
-   },
-   "domains": { "core": "человек читает изменения целиком", "generic": "пролистать после гейтов" }
-   ```
-
-3. Подключить репозиторий кода — `.kaiten`, копия скилла и блок правил в
-   `CLAUDE.md` (или `AGENTS.md`):
-
-   ```bash
-   pnpm run connect-repo <папка репозитория кода> --tasks <репозиторий задач> --repo acme-app           # план
-   pnpm run connect-repo <папка репозитория кода> --tasks <репозиторий задач> --repo acme-app --apply   # записать
-   ```
-
-   `--push none|branch|pr` — что агент делает с веткой перед ревью (по
-   умолчанию `branch`: отправить ветку, PR открывает человек). Слова правила
-   зависят от того, где лежит репозиторий кода: на GitHub — PR и
-   `gh pr create`, на GitLab — merge request и `glab mr create`. Скрипт
-   узнаёт это по `origin`; для своего сервера — `--hosting github|gitlab`.
-   Скрипт не коммитит. Команды `kaiten` для подключения нет намеренно: агент
-   не должен подключать репозиторий сам.
-
-4. Карточки для задач, которые уже есть в файлах:
-
-   ```bash
-   pnpm run kaiten-sync --tasks <адрес репозитория задач> --first-load              # сухой прогон
-   pnpm run kaiten-sync --tasks <адрес репозитория задач> --first-load --apply      # создать
-   ```
-
-5. Проверка формата в репозитории задач. На GitHub — скопируйте
-   `templates/tasks-repo/.github/workflows/tasks-lint.yml` и задайте
-   `vars.KAITEN_TRACKER_REPO`. На GitLab — скопируйте
-   `templates/tasks-repo/.gitlab-ci.yml` в корень и задайте переменную
-   `KAITEN_TRACKER_REPO` (адрес kaiten-tracker для `git clone`).
+Проверка формата в репозитории задач: `--init` кладёт шаблон сам. Руками — на
+GitHub `templates/tasks-repo/.github/workflows/tasks-lint.yml` и
+`vars.KAITEN_TRACKER_REPO`; на GitLab `templates/tasks-repo/.gitlab-ci.yml` в
+корень и переменная `KAITEN_TRACKER_REPO` (адрес kaiten-tracker для
+`git clone`).
 
 ### GitHub и GitLab
 
@@ -354,6 +261,7 @@ kaiten done PRJ-123 [--note "…"]         # влито — «Сделано», 
 
 | Скрипт | Что делает |
 |---|---|
+| `pnpm run project` | подключение проекта: что сделано и что дальше, первый `kaiten.json` (`--init`), ещё один репозиторий кода (`--add-repo`) — `docs/new-project.md` |
 | `pnpm run setup` | структура проекта в Kaiten, id — в `kaiten.json` |
 | `pnpm run kaiten-sync` | синхронизация с Kaiten: сухой прогон с подробностями, `--apply`, `--first-load`, `--only`, `--resend` (описание и чек-листы заново) |
 | `pnpm run assess` | оценка открытых задач агентом (`claude -p`, только чтение кода): «Актуальна» с недостающими разделами для младшего, «Похоже, сделана», «Похоже, устарела»; сухой прогон — отчёт и файл результатов, `--apply <файл>` — записать ровно его |
@@ -392,6 +300,7 @@ kaiten done PRJ-123 [--note "…"]         # влито — «Сделано», 
 | `src/kaiten-context.ts` | `.kaiten` и `kaiten.settings.json` |
 | `src/kaiten-client.ts` | HTTP-клиент Kaiten: пагинация, лимиты, повторы |
 | `src/kaiten-sync.ts`, `src/kaiten-sync-cli.ts` | Выполнение плана синхронизации |
+| `src/project.ts`, `src/project-plan.ts` | Подключение проекта: шаги по порядку, первый `kaiten.json`, вопрос о пространстве и дорожке (`docs/new-project.md`) |
 | `src/setup*.ts`, `src/connect-repo.ts`, `src/core/repo-connect.ts` | Структура в Kaiten, подключение репозитория кода |
 | `src/normalize-tasks.ts`, `src/convert*`, `src/import.ts`, `src/plan.ts`, `src/task-source.ts`, `src/numbered-source.ts`, `src/yonote*` | Инструменты переезда |
 | `skills/kaiten/SKILL.md` | Скилл агента |
